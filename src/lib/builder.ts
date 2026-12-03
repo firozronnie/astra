@@ -75,8 +75,29 @@ function headers(): Record<string, string> {
   }
 }
 
+// Ronnie's mobile data drops mid-request ("Failed to fetch") — one dropped
+// request used to kill the whole build. Retry transient failures a few
+// times before giving up; never retry 4xx (auth/scope/validation won't heal).
+async function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
+  const delays = [1_000, 2_000]
+  let lastError: unknown = new Error('Failed to fetch')
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const res = await fetch(url, init)
+      if (res.ok || (res.status >= 400 && res.status < 500)) return res
+      lastError = new Error(`GitHub request failed: ${res.status} ${url}`)
+    } catch (e) {
+      lastError = e
+    }
+    if (attempt < delays.length) {
+      await new Promise((r) => setTimeout(r, delays[attempt]))
+    }
+  }
+  throw lastError
+}
+
 async function githubJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetchWithRetry(`${API_BASE}${path}`, {
     ...init,
     headers: { ...headers(), ...(init?.headers ?? {}) },
   })
@@ -311,7 +332,7 @@ export async function downloadArtifactAsBlob(
   repo: string,
   artifactId: number,
 ): Promise<Blob> {
-  const res = await fetch(
+  const res = await fetchWithRetry(
     `${API_BASE}/repos/${BUILDER_OWNER}/${repo}/actions/artifacts/${artifactId}/zip`,
     { headers: headers() },
   )
