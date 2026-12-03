@@ -231,6 +231,42 @@ export async function putRepoFile(
 }
 
 /**
+ * Same as putRepoFile, but `b64` is already the base64 of the file bytes
+ * (for binary files such as the narration WAV) — it is sent as-is instead
+ * of being re-encoded from text.
+ */
+export async function putRepoFileBase64(
+  repo: string,
+  path: string,
+  b64: string,
+  message: string,
+): Promise<void> {
+  const encodedPath = path
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/')
+  const url = `/repos/${BUILDER_OWNER}/${repo}/contents/${encodedPath}`
+
+  let sha: string | undefined
+  try {
+    const existing = await githubJson<RepoContent>(url)
+    sha = existing.sha
+  } catch {
+    sha = undefined
+  }
+
+  await githubJson(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      content: b64,
+      ...(sha ? { sha } : {}),
+    }),
+  })
+}
+
+/**
  * Trigger a workflow run. `inputs` must match the inputs the workflow file
  * declares (extra inputs are ignored by GitHub when the workflow declares
  * none of them — keep the workflow's declared inputs in sync).
@@ -357,6 +393,7 @@ async function runBuild(
   inputs: Record<string, string>,
   artifactName: string,
   onProgress: (job: BuildJob) => void,
+  binaryFiles?: Record<string, string>,
 ): Promise<BuildJob> {
   const id = uid()
   const emit = (status: BuildStatus, message: string, extra?: Partial<BuildJob>) => {
@@ -377,6 +414,11 @@ async function runBuild(
     emit('uploading', kind === 'video' ? 'Sending your video to the builder…' : 'Sending your app to the builder…')
     for (const [path, content] of Object.entries(files)) {
       await putRepoFile(repo, path, content, commitMessage)
+    }
+    if (binaryFiles) {
+      for (const [path, b64] of Object.entries(binaryFiles)) {
+        await putRepoFileBase64(repo, path, b64, commitMessage)
+      }
     }
 
     const sinceMs = Date.now()
@@ -508,6 +550,7 @@ export async function startVideoBuild(
   code: string,
   fileName: string,
   onProgress: (job: BuildJob) => void,
+  audioB64?: string,
 ): Promise<BuildJob> {
   return runBuild(
     'video',
@@ -524,6 +567,7 @@ export async function startVideoBuild(
     { file_name: fileName },
     'video',
     onProgress,
+    audioB64 ? { 'public/narration.wav': audioB64 } : undefined,
   )
 }
 

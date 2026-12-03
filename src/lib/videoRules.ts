@@ -37,6 +37,9 @@ SCENES AND PICTURES:
 - One picture must never cover a whole scene or a whole video. Cut to a new painted picture for every new beat.
 - Captions: word-by-word captions synced to the real voice, shown as timed overlays at the bottom of the screen, matching the narration beats exactly. Captions appear word by word as the voice speaks them, never a whole paragraph at once.
 
+VOICEOVER:
+- The narration you write is spoken by a real voice in the video — the app generates it from your narration block and plays it with the Audio element. Captions must match the spoken lines exactly, in the same order.
+
 REMOTION_CODE_RULES:
 - Use Remotion 4.x. One Composition, 1920x1080, 30fps.
 - The Composition id must be exactly "Video" — the render workflow renders composition id Video and nothing else.

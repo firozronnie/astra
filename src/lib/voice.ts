@@ -486,6 +486,91 @@ export async function speakWithGemini(
 }
 
 /* ------------------------------------------------------------------ */
+/* 5b. Narration audio for video renders                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Generate the spoken narration for a video and return the WAV as a
+ * base64 string (same Gemini TTS endpoint as Listen). Returns null when
+ * TTS fails — the caller falls back to silence so the render still
+ * succeeds. 90s cap: on a slow connection a big WAV can take a while.
+ */
+export async function generateNarrationAudio(
+  apiKey: string,
+  text: string,
+): Promise<string | null> {
+  const key = apiKey || BUILTIN_API_KEY
+  if (!key) return null
+  const clean = cleanForSpeech(text)
+  if (!clean) return null
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 90_000)
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: clean.slice(0, 800) }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Kore' },
+              },
+            },
+          },
+        }),
+        signal: ctrl.signal,
+      },
+    )
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const data: unknown = await res.json()
+    const parts = (data as { candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[] })
+      ?.candidates?.[0]?.content?.parts ?? []
+    return parts.find((p) => p?.inlineData?.data)?.inlineData?.data ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A silent WAV (16-bit PCM, 24 kHz, mono) of `seconds`, as base64 — used
+ * when TTS fails so the video still renders with its Audio element.
+ */
+export function silentWavBase64(seconds: number): string {
+  const rate = 24000
+  const samples = Math.max(1, Math.floor(seconds * rate))
+  const dataSize = samples * 2
+  const buf = new ArrayBuffer(44 + dataSize)
+  const v = new DataView(buf)
+  const writeStr = (off: number, s: string) => {
+    for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i))
+  }
+  writeStr(0, 'RIFF')
+  v.setUint32(4, 36 + dataSize, true)
+  writeStr(8, 'WAVE')
+  writeStr(12, 'fmt ')
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)
+  v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true)
+  v.setUint16(32, 2, true)
+  v.setUint16(34, 16, true)
+  writeStr(36, 'data')
+  v.setUint32(40, dataSize, true)
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(bin)
+}
+
+/* ------------------------------------------------------------------ */
 /* 6. Language detection                                               */
 /* ------------------------------------------------------------------ */
 

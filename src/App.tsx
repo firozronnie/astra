@@ -11,7 +11,9 @@ import {
 } from './lib/builder'
 import {
   detectLang,
+  generateNarrationAudio,
   recordAudio,
+  silentWavBase64,
   speak,
   speakWithGemini,
   stopSpeaking,
@@ -39,6 +41,13 @@ function extractCodeBlock(text: string): string | null {
 function extractTsxBlock(text: string): string | null {
   const tsx = text.match(/```tsx?\n([\s\S]*?)(?:```|$)/)
   return tsx ? tsx[1].trim() : null
+}
+
+/** The spoken narration for a video, from a fenced ```narration block — plain lines in order, no timings or markup. */
+function extractNarrationBlock(text: string): string | null {
+  const m = text.match(/```narration\n([\s\S]*?)(?:```|$)/)
+  const lines = m ? m[1].trim() : ''
+  return lines ? lines : null
 }
 
 /** Fenced blocks tagged ```file:<path> — the app files Astra outputs for an APK. Also accepts a final block whose closing fence is missing. */
@@ -162,8 +171,33 @@ export default function App() {
         /<Composition[\s\S]*?id=["']Video["']/.test(code) &&
         /export\s+(const|function)\s+Root\b/.test(code)
       if (code && hasVideoRoot) {
-        void startVideoBuild(code, 'astra-video', (job) =>
-          setBuilds((prev) => ({ ...prev, [aiMsg.id]: job })),
+        // Voiceover: the narration block becomes spoken audio (Gemini TTS)
+        // uploaded as public/narration.wav with the code. If there is no
+        // narration block or TTS fails, upload silence of the same length
+        // so the render still succeeds with its Audio element.
+        setBuilds((prev) => ({
+          ...prev,
+          [aiMsg.id]: {
+            id: uid(),
+            kind: 'video',
+            status: 'uploading',
+            message: 'Making the voice…',
+          },
+        }))
+        const narration = extractNarrationBlock(result.text)
+        let audioB64: string | undefined
+        if (narration) {
+          audioB64 = (await generateNarrationAudio(apiKey, narration)) ?? undefined
+        }
+        if (!audioB64) {
+          const frames = Number(code.match(/durationInFrames=\{(\d+)\}/)?.[1] ?? 900)
+          audioB64 = silentWavBase64(Math.max(1, frames / 30))
+        }
+        void startVideoBuild(
+          code,
+          'astra-video',
+          (job) => setBuilds((prev) => ({ ...prev, [aiMsg.id]: job })),
+          audioB64,
         )
       } else {
         // Astra did not output valid Remotion code — say so plainly, in place.
