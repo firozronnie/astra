@@ -79,7 +79,7 @@ function headers(): Record<string, string> {
 // request used to kill the whole build. Retry transient failures a few
 // times before giving up; never retry 4xx (auth/scope/validation won't heal).
 async function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
-  const delays = [1_000, 2_000]
+  const delays = [2_000, 5_000, 10_000, 20_000]
   let lastError: unknown = new Error('Failed to fetch')
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
@@ -362,6 +362,10 @@ async function runBuild(
   const emit = (status: BuildStatus, message: string, extra?: Partial<BuildJob>) => {
     onProgress({ id, kind, status, message, ...extra })
   }
+  // The GitHub run URL once the run exists — kept so a failed card can
+  // still link to the run (the user can download the finished file from
+  // GitHub itself when the in-app download dies on a bad connection).
+  let runUrl: string | undefined
 
   if (!hasBuilderKey()) {
     const job: BuildJob = { id, kind, status: 'failed', message: MISSING_KEY_MESSAGE }
@@ -382,6 +386,7 @@ async function runBuild(
 
     emit('queued', 'Your build is in the queue…')
     const run = await waitForRun(repo, workflowFile, sinceMs)
+    runUrl = run.html_url
 
     const finished = await pollRun(repo, run.id, (status) => {
       if (status === 'in_progress') {
@@ -390,6 +395,7 @@ async function runBuild(
         })
       }
     })
+    runUrl = finished.html_url
 
     const artifacts = await listArtifacts(repo, finished.id)
     const artifact =
@@ -425,6 +431,7 @@ async function runBuild(
       kind,
       status: 'failed',
       message: reason ? `${FAILED_MESSAGE} (${reason})` : FAILED_MESSAGE,
+      ...(runUrl ? { runUrl } : {}),
     }
     onProgress(job)
     return job
