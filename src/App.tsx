@@ -139,28 +139,41 @@ export default function App() {
     setMode(sendMode)
     setView('chat')
     setSending(true)
-    const result = await askGemini(apiKey, sendMode, messages, clean)
-    const aiMsg: ChatMessage = { id: uid(), role: 'ai', text: result.text, mode: sendMode, ts: Date.now() }
+    // Build requests must get the BUILDER's system prompt, not the plain
+    // chat one — asking for a video in Chat mode used to make Astra answer
+    // like a text assistant ("run this on your computer") and write a scene
+    // component with no Root/Composition, so the build could never work.
+    // Detect the request FIRST and force the matching mode for this reply.
+    const kind = detectBuildRequest(clean)
+    const effectiveMode: ChatMode =
+      kind === 'video' ? 'video' : kind === 'apk' ? 'apps' : sendMode
+    const result = await askGemini(apiKey, effectiveMode, messages, clean)
+    const aiMsg: ChatMessage = { id: uid(), role: 'ai', text: result.text, mode: effectiveMode, ts: Date.now() }
     await persist([...withUser, aiMsg])
     setSending(false)
     // In-app builds: if the user asked for a finished file, build it here
     // and show the download link under Astra's reply — never leave the app.
-    const kind = detectBuildRequest(clean)
     if (kind === 'video') {
       const code = extractTsxBlock(result.text)
-      if (code) {
+      // The render needs a Root component rendering <Composition id="Video">.
+      // If the code lacks it, do NOT attempt a doomed upload+render.
+      const hasVideoRoot =
+        code !== null &&
+        /<Composition[\s\S]*?id=["']Video["']/.test(code) &&
+        /export\s+(const|function)\s+Root\b/.test(code)
+      if (code && hasVideoRoot) {
         void startVideoBuild(code, 'astra-video', (job) =>
           setBuilds((prev) => ({ ...prev, [aiMsg.id]: job })),
         )
       } else {
-        // Astra did not output Remotion code — say so plainly, in place.
+        // Astra did not output valid Remotion code — say so plainly, in place.
         setBuilds((prev) => ({
           ...prev,
           [aiMsg.id]: {
             id: uid(),
             kind: 'video',
             status: 'failed',
-            message: 'I could not find the video code in my reply — ask me again to make the video.',
+            message: 'The video code came out wrong — ask me again to make the video.',
           },
         }))
       }
