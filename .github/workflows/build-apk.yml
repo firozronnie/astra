@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-
+  
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -58,18 +58,18 @@ jobs:
           import json, base64, pathlib
           base = pathlib.Path('android/app/src/main/res')
           for e in json.load(open('scripts/icon-assets.json')):
-              p = base / e['file']
-              p.parent.mkdir(parents=True, exist_ok=True)
-              p.write_bytes(base64.b64decode(e['base64']))
-            EOF
+            p = base / e['file']
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(base64.b64decode(e['base64']))
+        EOF
 
       - name: Restore fixed debug keystore
         run: base64 -d scripts/debug.keystore.b64 > android/app/debug.keystore
-        
+
       - name: Build debug APK
-          run: |
+        run: |
           cd android
-            gradle assembleDebug
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
