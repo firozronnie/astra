@@ -96,6 +96,7 @@ export default function App() {
   const [recording, setRecording] = useState(false)
   const [voiceError, setVoiceError] = useState('')
   const [speakingId, setSpeakingId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [builds, setBuilds] = useState<Record<string, BuildJob>>({})
   const listRef = useRef<HTMLDivElement>(null)
   const stopListenRef = useRef<(() => void) | null>(null)
@@ -232,6 +233,32 @@ export default function App() {
     stopSpeaking()
     speak(m.text, detectLang(m.text))
     setSpeakingId(m.id)
+  }
+
+  // Copy one message's text (every message gets its own Copy button).
+  async function handleCopy(m: ChatMessage) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(m.text)
+      } else {
+        // Fallback for WebViews without the async clipboard API.
+        const ta = document.createElement('textarea')
+        ta.value = m.text
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      setCopiedId(m.id)
+      window.setTimeout(
+        () => setCopiedId((cur) => (cur === m.id ? null : cur)),
+        1500,
+      )
+    } catch {
+      // No clipboard available — leave the button as-is.
+    }
   }
 
   function openMode(m: ChatMode) {
@@ -416,9 +443,19 @@ export default function App() {
                         <button className="speak-btn" onClick={() => handleSpeakReply(m)} aria-label="Listen to reply">
                           {speakingId === m.id && isSpeaking() ? '🔇 Stop' : '🔊 Listen'}
                         </button>
+                        <button className="copy-btn" onClick={() => void handleCopy(m)} aria-label="Copy this message">
+                          {copiedId === m.id ? '✓ Copied' : '📋 Copy'}
+                        </button>
                         {!keyReady && (
                           <button onClick={() => setView('settings')}>Add API key in Settings →</button>
                         )}
+                      </div>
+                    )}
+                    {m.role === 'user' && (
+                      <div className="bubble-action">
+                        <button className="copy-btn" onClick={() => void handleCopy(m)} aria-label="Copy this message">
+                          {copiedId === m.id ? '✓ Copied' : '📋 Copy'}
+                        </button>
                       </div>
                     )}
                   </div>

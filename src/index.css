@@ -372,6 +372,10 @@ body {
   text-decoration: underline;
 }
 
+.copy-btn {
+  margin-left: 16px;
+}
+
 /* In-app build card (MP4 / APK download link inside the chat) */
 .build-card {
   margin: 8px 0 0 38px;
