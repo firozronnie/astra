@@ -83,7 +83,12 @@ async function githubJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     throw new Error(`GitHub request failed: ${res.status} ${path}`)
   }
-  return (await res.json()) as T
+  // Some GitHub endpoints answer 204 No Content with an empty body — the
+  // workflow dispatch does exactly that — and res.json() throws on an empty
+  // body ("Unexpected end of JSON input"), killing the build right after the
+  // files uploaded fine. Parse only when there is actually a body.
+  const text = await res.text()
+  return (text ? JSON.parse(text) : null) as T
 }
 
 /* ------------------------------------------------------------------ */
