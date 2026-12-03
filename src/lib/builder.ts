@@ -388,9 +388,18 @@ async function runBuild(
     }
     onProgress(job)
     return job
-  } catch {
-    // One plain friendly line, never a technical detail.
-    const job: BuildJob = { id, kind, status: 'failed', message: FAILED_MESSAGE }
+  } catch (e) {
+    // Show the REAL reason alongside the friendly line — hiding it cost
+    // hours of blind guessing when the upload failed (2026-12-03). The
+    // messages thrown here never contain secrets (they are HTTP statuses
+    // and paths, e.g. "GitHub request failed: 403 /repos/.../contents/...").
+    const reason = e instanceof Error ? e.message : ''
+    const job: BuildJob = {
+      id,
+      kind,
+      status: 'failed',
+      message: reason ? `${FAILED_MESSAGE} (${reason})` : FAILED_MESSAGE,
+    }
     onProgress(job)
     return job
   }
@@ -434,6 +443,28 @@ import { Root } from './Root';
 registerRoot(Root);
 `
 
+// Remotion REQUIRES tsconfig.json in the project root — without it the
+// render workflow fails before rendering ("Could not find a tsconfig.json").
+// Copied verbatim from the official template:
+// https://github.com/remotion-dev/template-helloworld/blob/main/tsconfig.json
+const RENDER_TSCONFIG_JSON = `{
+  "compilerOptions": {
+    "target": "ES2018",
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "lib": ["ES2022"],
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUnusedLocals": true
+  },
+  "exclude": ["remotion.config.ts"]
+}
+`
+
 /**
  * Build an MP4 from Remotion code Astra wrote. `code` is the full contents
  * of src/Root.tsx and must export a component that renders a
@@ -454,6 +485,7 @@ export async function startVideoBuild(
       'src/index.ts': RENDER_INDEX_TS,
       'remotion.config.ts': RENDER_CONFIG_TS,
       'package.json': RENDER_PACKAGE_JSON,
+      'tsconfig.json': RENDER_TSCONFIG_JSON,
     },
     `Render video: ${fileName}`,
     { file_name: fileName },
