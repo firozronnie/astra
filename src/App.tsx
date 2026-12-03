@@ -11,11 +11,9 @@ import {
 } from './lib/builder'
 import {
   detectLang,
-  isSpeechRecognitionAvailable,
   isSpeaking,
   recordAudio,
   speak,
-  startListening,
   stopSpeaking,
   transcribeAudio,
 } from './lib/voice'
@@ -212,29 +210,16 @@ export default function App() {
       return
     }
     setVoiceError('')
-    if (isSpeechRecognitionAvailable()) {
-      setListening(true)
-      stopListenRef.current = startListening(
-        (text, isFinal) => {
-          setInput(text)
-          if (isFinal) {
-            setListening(false)
-            void send(text, view === 'chat' ? mode : 'general')
-          }
-        },
-        (msg) => {
-          setListening(false)
-          setVoiceError(msg)
-        },
-        detectLang(input) === 'en' ? 'en-US' : 'bn-BD',
-      )
-    } else {
-      try {
-        recorderRef.current = recordAudio()
-        setRecording(true)
-      } catch (err) {
-        setVoiceError(err instanceof Error ? err.message : 'Recording is not supported on this device.')
-      }
+    // Web Speech recognition is unreliable inside the Android WebView —
+    // it keeps reporting "Microphone blocked" even after the permission is
+    // granted — so always record with MediaRecorder and transcribe with
+    // Gemini instead. RECORD_AUDIO is in the manifest, so the system
+    // permission prompt appears on the first tap.
+    try {
+      recorderRef.current = recordAudio()
+      setRecording(true)
+    } catch (err) {
+      setVoiceError(err instanceof Error ? err.message : 'Recording is not supported on this device.')
     }
   }
 

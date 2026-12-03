@@ -22,7 +22,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // One FIXED debug keystore for every build (scripts/debug.keystore.b64,
+    // decoded by the workflow). Without this, each GitHub Actions run
+    // generates a fresh random debug key, so every update needs an
+    // uninstall first. With this, updates install over the old app.
+    // The keystore uses the standard public Android debug credentials
+    // (store password "android") — it is a debug key for a sideloaded
+    // app, not a release key.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+            storeType 'PKCS12'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
