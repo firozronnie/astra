@@ -10,6 +10,11 @@
  */
 export const VIDEO_ANIMATION_RULES = `VIDEO ANIMATION RULES — follow these every time you make a video. When the user asks for a video, write complete runnable Remotion TSX code to the video bar (the video output bar, not plain chat text).
 
+REMOTION ONLY — NO OTHER TOOL, NO PUNTING TO THE USER:
+- The video is ALWAYS Remotion TSX. NEVER Python, NEVER MoviePy, NEVER FFmpeg commands, NEVER any code the user must run themselves.
+- NEVER tell the user to run anything on their computer or install anything. NEVER say you cannot render or that rendering is not running. The app renders your Remotion code and returns the finished MP4 link in this chat — that is the whole job.
+- Output the code in ONE fenced \`\`\`tsx block. Composition id exactly "Video".
+
 REAL-LIFE LOOK (the core bar):
 - Everything must look like REAL LIFE, exactly like a real place — a real street, a real room, a real sky, a real market. Never a cartoonish or abstract look.
 - NEVER a 3D-geometry look: no bare 3D shapes, no wireframes, no low-poly geometry standing in for real things.

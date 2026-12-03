@@ -36,6 +36,12 @@ function extractCodeBlock(text: string): string | null {
   return any ? any[1].trim() : null
 }
 
+/** First fenced tsx/ts block — the only code a video build accepts. */
+function extractTsxBlock(text: string): string | null {
+  const tsx = text.match(/```tsx?\n([\s\S]*?)```/)
+  return tsx ? tsx[1].trim() : null
+}
+
 /** Fenced blocks tagged ```file:<path> — the app files Astra outputs for an APK. */
 function extractFileBlocks(text: string): Record<string, string> | null {
   const files: Record<string, string> = {}
@@ -140,11 +146,22 @@ export default function App() {
     // and show the download link under Astra's reply — never leave the app.
     const kind = detectBuildRequest(clean)
     if (kind === 'video') {
-      const code = extractCodeBlock(result.text)
+      const code = extractTsxBlock(result.text)
       if (code) {
         void startVideoBuild(code, 'astra-video', (job) =>
           setBuilds((prev) => ({ ...prev, [aiMsg.id]: job })),
         )
+      } else {
+        // Astra did not output Remotion code — say so plainly, in place.
+        setBuilds((prev) => ({
+          ...prev,
+          [aiMsg.id]: {
+            id: uid(),
+            kind: 'video',
+            status: 'failed',
+            message: 'I could not find the video code in my reply — ask me again to make the video.',
+          },
+        }))
       }
     } else if (kind === 'apk') {
       const files =
