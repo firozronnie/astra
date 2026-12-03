@@ -11,11 +11,12 @@ import {
 } from './lib/builder'
 import {
   detectLang,
-  isSpeaking,
   recordAudio,
   speak,
+  speakWithGemini,
   stopSpeaking,
   transcribeAudio,
+  type SpokenAudio,
 } from './lib/voice'
 
 type View = 'home' | 'chat' | 'settings'
@@ -101,6 +102,7 @@ export default function App() {
   const listRef = useRef<HTMLDivElement>(null)
   const stopListenRef = useRef<(() => void) | null>(null)
   const recorderRef = useRef<{ stop: () => Promise<Blob> } | null>(null)
+  const speakingAudioRef = useRef<SpokenAudio | null>(null)
   // A key baked into the app counts as ready — no setup needed on the phone.
   const keyReady = Boolean(apiKey) || hasBuiltinKey
 
@@ -224,15 +226,37 @@ export default function App() {
     }
   }
 
-  function handleSpeakReply(m: ChatMessage) {
+  function stopSpeakingAudio() {
+    speakingAudioRef.current?.stop()
+    speakingAudioRef.current = null
+    stopSpeaking()
+  }
+
+  async function handleSpeakReply(m: ChatMessage) {
     if (speakingId === m.id) {
-      stopSpeaking()
+      stopSpeakingAudio()
       setSpeakingId(null)
       return
     }
-    stopSpeaking()
-    speak(m.text, detectLang(m.text))
+    stopSpeakingAudio()
     setSpeakingId(m.id)
+    try {
+      // Gemini TTS first — the device voice stays silent on this phone
+      // (no Bangla voice in the WebView), which is why Listen did nothing.
+      const spoken = await speakWithGemini(apiKey, m.text)
+      speakingAudioRef.current = spoken
+      spoken.onEnded(() => {
+        speakingAudioRef.current = null
+        setSpeakingId((cur) => (cur === m.id ? null : cur))
+      })
+    } catch {
+      // Gemini TTS failed (network/key) — fall back to the device voice.
+      speak(m.text, detectLang(m.text))
+      window.setTimeout(
+        () => setSpeakingId((cur) => (cur === m.id ? null : cur)),
+        8000,
+      )
+    }
   }
 
   // Copy one message's text (every message gets its own Copy button).
@@ -441,7 +465,7 @@ export default function App() {
                     {m.role === 'ai' && (
                       <div className="bubble-action">
                         <button className="speak-btn" onClick={() => handleSpeakReply(m)} aria-label="Listen to reply">
-                          {speakingId === m.id && isSpeaking() ? '🔇 Stop' : '🔊 Listen'}
+                          {speakingId === m.id ? '🔇 Stop' : '🔊 Listen'}
                         </button>
                         <button className="copy-btn" onClick={() => void handleCopy(m)} aria-label="Copy this message">
                           {copiedId === m.id ? '✓ Copied' : '📋 Copy'}

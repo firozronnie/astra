@@ -408,6 +408,84 @@ export function isSpeaking(): boolean {
 }
 
 /* ------------------------------------------------------------------ */
+/* 5b. Gemini TTS — the Listen path that actually speaks.               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The phone's built-in voice (Web Speech, `speak` above) stays silent on
+ * Ronnie's phone — the Android WebView has no Bangla voice installed, so
+ * Listen did nothing when tapped (2026-12-03). Gemini TTS generates real
+ * Bangla speech audio with the same key the chat already uses, so Listen
+ * actually speaks. Model verified against the Firebase AI Logic docs
+ * (updated 2026-12-02): gemini-3.8-flash-tts (or gemini-3.8-flash-lite-tts),
+ * generateContent with responseModalities AUDIO; the response is a complete
+ * WAV file (16-bit PCM, 24 kHz, mono) in
+ * candidates[0].content.parts[0].inlineData.data.
+ */
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts'
+
+export interface SpokenAudio {
+  stop: () => void
+  onEnded: (cb: () => void) => void
+}
+
+export async function speakWithGemini(
+  apiKey: string,
+  text: string,
+): Promise<SpokenAudio> {
+  const key = apiKey || BUILTIN_API_KEY
+  if (!key) throw new Error('No Gemini key — Listen needs the built-in key.')
+  const clean = cleanForSpeech(text)
+  if (!clean) throw new Error('Nothing to speak.')
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(key)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: clean.slice(0, 800) }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Kore' },
+            },
+          },
+        },
+      }),
+    },
+  )
+  if (!res.ok) throw new Error(`Listen failed (${res.status}) — try again.`)
+  const data: unknown = await res.json()
+  const parts = (data as { candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[] })
+    ?.candidates?.[0]?.content?.parts ?? []
+  const b64 = parts.find((p) => p?.inlineData?.data)?.inlineData?.data
+  if (!b64) throw new Error('Listen got no audio — try again.')
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }))
+  const audio = new Audio(url)
+  let ended: (() => void) | null = null
+  audio.onended = () => {
+    URL.revokeObjectURL(url)
+    ended?.()
+  }
+  audio.onerror = () => {
+    URL.revokeObjectURL(url)
+    ended?.()
+  }
+  await audio.play()
+  return {
+    stop: () => {
+      audio.pause()
+      URL.revokeObjectURL(url)
+    },
+    onEnded: (cb) => {
+      ended = cb
+    },
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* 6. Language detection                                               */
 /* ------------------------------------------------------------------ */
 
