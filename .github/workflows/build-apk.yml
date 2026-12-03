@@ -63,7 +63,10 @@ jobs:
               p.write_bytes(base64.b64decode(e['base64']))
           EOF
 
-      - name: Build debug APK
+            - name: Restore fixed debug keystore
+        run: base64 -d scripts/debug.keystore.b64 > android/app/debug.keystore
+        
+        - name: Build debug APK
         run: |
           cd android
           gradle assembleDebug
