@@ -273,10 +273,10 @@ const env = (name: string): string =>
   (import.meta.env[name] as string | undefined) ?? ''
 
 /**
- * Run the provider chain in order until one answers. Never surfaces a
+ * One pass of the provider chain in order until one answers. Never surfaces a
  * limit/quota/429/503 message to the user.
  */
-export async function runProviderChain(req: ChainRequest): Promise<ChainResult> {
+async function runChainOnce(req: ChainRequest): Promise<ChainResult & { keyError?: boolean }> {
   const { geminiKey, systemText, history, userText } = req
 
   const groqKey = env('VITE_GROQ_API_KEY')
@@ -400,7 +400,25 @@ export async function runProviderChain(req: ChainRequest): Promise<ChainResult> 
   // Everything failed. A key problem is only named when Gemini was the
   // only provider that could have answered.
   if (sawGeminiKeyError && geminiOnly) {
-    return { ok: false, text: BAD_KEY_MESSAGE }
+    return { ok: false, text: BAD_KEY_MESSAGE, keyError: true }
   }
   return { ok: false, text: BUSY_MESSAGE }
+}
+
+/**
+ * Run the provider chain, retrying the whole chain when it fails.
+ * Ronnie's mobile connection drops for seconds at a time — one pass dies
+ * on the drop, but a retry a few seconds later usually gets through.
+ * Key errors are not retried (retrying a bad key never helps).
+ */
+export async function runProviderChain(req: ChainRequest): Promise<ChainResult> {
+  let last: ChainResult = { ok: false, text: BUSY_MESSAGE }
+  for (let pass = 0; pass < 3; pass++) {
+    const attempt = await runChainOnce(req)
+    if (attempt.ok && attempt.text) return { ok: true, text: attempt.text }
+    last = { ok: false, text: attempt.text }
+    if (attempt.keyError) break
+    if (pass < 2) await sleep(pass === 0 ? 5000 : 10000)
+  }
+  return last
 }
