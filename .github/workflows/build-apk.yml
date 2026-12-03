@@ -66,10 +66,10 @@ jobs:
       - name: Restore fixed debug keystore
         run: base64 -d scripts/debug.keystore.b64 > android/app/debug.keystore
         
-        - name: Build debug APK
-        run: |
+      - name: Build debug APK
+          run: |
           cd android
-          gradle assembleDebug
+            gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
