@@ -28,6 +28,10 @@ NO EXTERNAL IMAGES — NEVER use any http(s) image URL: no Pollinations, no Unsp
 MOVEMENT — NEVER A FROZEN SHOT:
 - Every shot must have movement tied to the words being spoken. Never a frozen still image sitting on screen.
 - CAMERA ALWAYS MOVING: the camera moves continuously — a slow pan, a slow zoom-in, a slow glide, a new angle every 1–2 seconds. A shot never sits completely still.
+
+MINIMUM DRAWING STANDARD — a scene is NOT done until every item below is drawn. A bare capsule or a flat gradient is NOT a scene:
+- EVERY CHARACTER must have: a head with a FACE (two eyes, eyebrows, a mouth that smiles or frowns with the emotion), hair, a body with CLOTHES in a distinct colour, TWO ARMS and TWO LEGS. When a character walks, the legs MUST move — leg positions change across frames. NEVER draw a person as a bare rounded rectangle or a circle on a stick. Feet sit exactly on the ground line.
+- EVERY BACKGROUND must have: a sky (sun and clouds by day, stars and moon by night), a ground, the NAMED LOCATION drawn in full detail (a school = building with roof, door, windows, a sign board, a gate; a house = walls, roof, door, windows; a street = road, houses, shops), and at least THREE props (tree, fence, books, bag, umbrella, lamp, bicycle). NEVER a flat gradient with nothing on it. NEVER an empty room with one object.
 - SHOW IT WHEN IT IS NAMED: when the narration names a thing, SHOW that thing on screen at that exact moment (it appears / the camera moves to it / it pops in when named). When the narration mentions a person, that person MUST appear on screen at that exact moment.
 - Movement follows the story beats: things appear, move, or change exactly when the words require it — never on a fixed timer, never random motion.
 - NEVER basic fade-in text slides: no text fading in over a gradient, no plain title cards, no slideshow of stills. Every shot is a living scene with a painted picture, characters, motion and captions together.
