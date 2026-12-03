@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { askGemini } from './lib/gemini'
+import { askGemini, hasBuiltinKey } from './lib/gemini'
 import { clearMessages, loadApiKey, loadMessages, saveApiKey, saveMessages } from './lib/store'
 import { MODES, type ChatMessage, type ChatMode } from './lib/types'
 import { ASTRA_LOGO } from './lib/logo';
@@ -23,6 +23,8 @@ export default function App() {
   const [sending, setSending] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
+  // A key baked into the app counts as ready — no setup needed on the phone.
+  const keyReady = Boolean(apiKey) || hasBuiltinKey
 
   useEffect(() => {
     void (async () => {
@@ -123,7 +125,7 @@ export default function App() {
                 ↩ Continue last chat ({messages.length} messages)
               </button>
             )}
-            {!apiKey && (
+            {!keyReady && (
               <button className="key-nudge" onClick={() => setView('settings')}>
                 🔑 Add your free Gemini API key to start chatting
               </button>
@@ -183,7 +185,7 @@ export default function App() {
                   <br />
                   Type below to start.
                 </p>
-                {!apiKey && (
+                {!keyReady && (
                   <button className="key-nudge" onClick={() => setView('settings')}>
                     🔑 Add your free Gemini API key first
                   </button>
@@ -197,7 +199,7 @@ export default function App() {
                 )}
                 <div className={`bubble ${m.role}`}>
                   {m.text}
-                  {m.role === 'ai' && !apiKey && (
+                  {m.role === 'ai' && !keyReady && (
                     <div className="bubble-action">
                       <button onClick={() => setView('settings')}>Add API key in Settings →</button>
                     </div>
@@ -246,10 +248,17 @@ export default function App() {
 
           <main className="settings">
             <h2>🔑 Gemini API key</h2>
-            <p>
-              Astra talks through Google&apos;s free Gemini API. Your key stays only on
-              this phone — it is never sent anywhere except to Google.
-            </p>
+            {hasBuiltinKey ? (
+              <p>
+                ✓ A key is already built into this app — it works without adding
+                one. Only add your own key here if you want to use a different one.
+              </p>
+            ) : (
+              <p>
+                Astra talks through Google&apos;s free Gemini API. Your key stays only on
+                this phone — it is never sent anywhere except to Google.
+              </p>
+            )}
             <p>
               Get a free key:{' '}
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">

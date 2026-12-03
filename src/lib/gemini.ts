@@ -1,9 +1,20 @@
 import { MODES, type ChatMessage, type ChatMode } from './types'
+import { KNOWLEDGE_SUMMARY, REPOS_FULL, wantsRepoList } from './knowledge'
 
 // Current free-tier Flash model (verified Dec 2026 — Gemini 2.5 Flash free
 // tier ended 1 Dec 2026; Gemini 3.8 Flash is the current free Flash model).
 export const GEMINI_MODEL = 'gemini-3.8-flash'
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
+
+/**
+ * Key baked into the app at build time from the VITE_GEMINI_API_KEY
+ * environment variable (GitHub repo secret GEMINI_API_KEY). A key saved
+ * in Settings overrides it. The app works with zero setup when this
+ * built-in key is present.
+ */
+export const BUILTIN_API_KEY: string =
+  (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? ''
+export const hasBuiltinKey = BUILTIN_API_KEY.length > 0
 
 export interface GeminiResult {
   ok: boolean
@@ -27,12 +38,19 @@ export async function askGemini(
   history: ChatMessage[],
   userText: string,
 ): Promise<GeminiResult> {
-  if (!apiKey) {
+  const key = apiKey || BUILTIN_API_KEY
+  if (!key) {
     return {
       ok: false,
       text: 'No API key yet. Go to Settings (⚙️) and add your free Gemini API key — get one from Google AI Studio.',
     }
   }
+
+  const systemText =
+    MODES[mode].system +
+    '\n\n' +
+    KNOWLEDGE_SUMMARY +
+    (wantsRepoList(userText) ? '\n\nFull repo/skill list:\n' + REPOS_FULL : '')
 
   const contents = [
     ...history.slice(-10).map((m) => ({
@@ -44,11 +62,11 @@ export async function askGemini(
 
   let res: Response
   try {
-    res = await fetch(`${ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
+    res = await fetch(`${ENDPOINT}?key=${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: MODES[mode].system }] },
+        system_instruction: { parts: [{ text: systemText }] },
         contents,
         generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
       }),
