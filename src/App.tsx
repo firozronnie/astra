@@ -27,24 +27,24 @@ function uid(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-/** First fenced code block in the text (prefers a tsx block for video code). */
+/** First fenced code block in the text (prefers a tsx block for video code). A block whose closing fence is missing (reply cut off mid-code) is still taken, up to the end of the text. */
 function extractCodeBlock(text: string): string | null {
-  const tsx = text.match(/```tsx\n([\s\S]*?)```/)
+  const tsx = text.match(/```tsx\n([\s\S]*?)(?:```|$)/)
   if (tsx) return tsx[1].trim()
-  const any = text.match(/```(?:ts|jsx|javascript|typescript|html)?\n([\s\S]*?)```/)
+  const any = text.match(/```(?:ts|jsx|javascript|typescript|html)?\n([\s\S]*?)(?:```|$)/)
   return any ? any[1].trim() : null
 }
 
-/** First fenced tsx/ts block — the only code a video build accepts. */
+/** First fenced tsx/ts block — the only code a video build accepts. Also accepts an unclosed block (reply cut off mid-code). */
 function extractTsxBlock(text: string): string | null {
-  const tsx = text.match(/```tsx?\n([\s\S]*?)```/)
+  const tsx = text.match(/```tsx?\n([\s\S]*?)(?:```|$)/)
   return tsx ? tsx[1].trim() : null
 }
 
-/** Fenced blocks tagged ```file:<path> — the app files Astra outputs for an APK. */
+/** Fenced blocks tagged ```file:<path> — the app files Astra outputs for an APK. Also accepts a final block whose closing fence is missing. */
 function extractFileBlocks(text: string): Record<string, string> | null {
   const files: Record<string, string> = {}
-  const re = /```file:([^\n`]+)\n([\s\S]*?)```/g
+  const re = /```file:([^\n`]+)\n([\s\S]*?)(?:```|$)/g
   let m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) {
     const path = m[1].trim()

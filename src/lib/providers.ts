@@ -25,7 +25,11 @@ const GITHUB_MODELS = [
 const CEREBRAS_MODEL = 'llama-3.1-70b'
 
 const TEMPERATURE = 0.7
-const MAX_TOKENS = 2048
+// Output cap for every provider. Was 2048 — that CUT long code replies
+// mid-block (the DEATH RUN 3D game reply ended mid-code at "scene." with
+// no closing fence, so the app could not find any files). A full game HTML
+// or Remotion file is ~6,000–8,000 tokens, so the cap must clear that.
+const MAX_TOKENS = 8192
 /** Short pause between tries so a hammered provider gets a breath. */
 const RETRY_DELAY_MS = 1500
 /** Pollinations prompt budget — keep the request URL well under limits. */
